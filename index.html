@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ドッツカード フラッシュ</title>
+<meta name="theme-color" content="#ffd84d">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd84d,#1d1b28);--ink:light-dark(#2a2017,#f5f0e6);--soft:light-dark(#fff3c4,#2a2839);--line:light-dark(#e3bc2f,#454160);--field:light-dark(#fff,#1d1b28);--acc:light-dark(#e5322d,#ff6159)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;overflow-x:clip}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+[data-view]{display:none}
+body[data-role=single] [data-view~=single],body[data-role=remote] [data-view~=remote]{display:block}
+body[data-role=pad]{overflow:hidden}
+body[data-role=pad] header{display:none}
+header{max-width:1100px;margin:0 auto;padding:18px 16px 6px}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.05;margin:0;font-weight:900}
+header p{margin:4px 0 10px;font-size:16px;font-weight:700}
+#roles{display:flex;flex-wrap:wrap;gap:8px}
+#roles button{min-height:44px;padding:6px 16px;border-radius:999px;border:2px solid var(--ink);background:transparent;font-weight:700}
+#roles button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.wrap{max-width:1100px;margin:0 auto;padding:8px 16px 16px}
+#cardbox{position:relative;background:#fff;border-radius:22px;box-shadow:0 6px 0 rgba(0,0,0,.18);aspect-ratio:4/3;width:min(100%,calc(70vh*4/3));margin:0 auto;overflow:hidden}
+#card{position:absolute;inset:0;width:100%;height:100%;display:block}
+#msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#2a2017;font-size:clamp(22px,4.5vw,38px);font-weight:900;padding:16px;pointer-events:none}
+#eq{position:absolute;left:0;right:0;bottom:2.5%;text-align:center;color:#2a2017;font-size:clamp(22px,5vw,46px);font-weight:900;line-height:1.1}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin-top:16px}
+.btn{min-height:48px;padding:8px 22px;border-radius:999px;border:2px solid var(--ink);background:var(--soft);font-weight:700;font-size:17px}
+.btn.main{background:var(--acc);border-color:var(--acc);color:#fff;font-size:21px;padding:8px 34px}
+.btn[hidden]{display:none}
+.prog{font-weight:900;font-size:19px;min-width:4.5em;text-align:center}
+.prog:empty{display:none}
+.status{text-align:center;font-weight:700;margin:10px 0 0;min-height:1.6em}
+#pair{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;background:var(--soft);border-radius:14px;padding:10px 14px;margin:0 0 12px}
+#pair input{width:7.5em;font-size:22px;font-weight:900;letter-spacing:.12em;text-align:center}
+#rConn{font-weight:700;margin:0;flex:1 1 100%}
+#rConn.ok::before{content:"● ";color:#1a9a4a}
+#rConn.ng::before{content:"● ";color:var(--acc)}
+#rPanel{background:#fff;color:#2a2017;border-radius:22px;box-shadow:0 6px 0 rgba(0,0,0,.18);padding:18px 16px 20px;text-align:center}
+#rTop{display:flex;justify-content:space-between;font-weight:900;font-size:18px;min-height:1.6em}
+#rCap{font-size:16px;font-weight:900;color:#fff;background:#2a2017;border-radius:999px;display:inline-block;padding:0 14px;margin-top:8px}
+#rCap:empty{display:none}
+#rEq{font-size:clamp(46px,15vw,104px);font-weight:900;line-height:1.05;margin:10px 0 4px;overflow-wrap:anywhere}
+#rNow{font-size:clamp(22px,6vw,34px);font-weight:700;color:#6b5d4a;min-height:1.4em;margin-top:8px;overflow-wrap:anywhere}
+#rSay{font-size:16px;color:#6b5d4a;min-height:1.6em}
+#remote .bar .main[data-act=next]{flex:1 1 100%;min-height:80px;font-size:28px}
+#rHelp{font-size:15px;margin:12px 0 0}
+#set{max-width:1100px;margin:0 auto;padding:4px 16px 48px}
+#set h2{font-size:26px;line-height:1.1;margin:8px 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px}
+fieldset{border:0;background:var(--soft);border-radius:18px;padding:14px 16px;margin:0}
+legend{font-weight:900;font-size:19px;padding:0;float:left;width:100%;margin-bottom:4px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:8px 0;clear:both}
+.row>span{font-weight:700;min-width:6.5em}
+select,input[type=number],input[type=text],textarea{font-size:16px;border:2px solid var(--line);border-radius:12px;background:var(--field);padding:8px 10px;min-height:44px}
+input[type=number]{width:6em}
+textarea{width:100%;min-height:120px;resize:vertical;clear:both;display:block}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:4px 14px;border-radius:999px;background:var(--field);border:2px solid var(--line);font-weight:700;cursor:pointer}
+.chip input{width:20px;height:20px;margin:0;accent-color:var(--acc)}
+.note{font-size:14px;margin:6px 0 0;clear:both}
+.warn{color:var(--acc);font-weight:700}
+[data-only]{display:none}
+#set[data-mode=num] [data-only=num],#set[data-mode=calc] [data-only=calc],#set[data-mode=shichida] [data-only=shichida],#set[data-mode=custom] [data-only=custom],#set[data-mode=digit] [data-only=digit]{display:block}
+.ronly,.sonly{display:none!important}
+body[data-role=remote] .ronly,body[data-role=single] .sonly{display:flex!important}
+body[data-role=single] fieldset.sonly{display:block!important}
+#set.busy{opacity:.45;pointer-events:none}
+#pad{display:none;position:fixed;inset:0;background:#fff;color:#2a2017;z-index:10;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+body[data-role=pad] #pad{display:block}
+#padsvg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#padov{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;gap:10px;background:#fff}
+#padov[hidden]{display:none}
+#padov h2{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0;font-weight:900}
+#padCode{font-size:clamp(64px,12vw,120px);font-weight:900;letter-spacing:.08em;line-height:1}
+#padov p{margin:0;font-size:20px;font-weight:700}
+#padConn{color:#6b5d4a}
+#padgear{position:absolute;right:12px;bottom:12px;min-height:44px;min-width:44px;padding:6px 14px;border-radius:999px;border:2px solid #e6e1d6;background:#fff;color:#b5ac9a;font-weight:700;font-size:15px;opacity:.55;display:flex;align-items:center;gap:6px}
+#padLed{width:10px;height:10px;border-radius:50%;background:#e5322d;display:inline-block}
+#padLed.ok{background:#1a9a4a}
+#padset{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94vw,560px);max-height:92vh;overflow:auto;background:#fff3c4;border-radius:20px;padding:18px 20px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+#padset[hidden]{display:none}
+#padset h3{margin:0 0 8px;font-size:22px}
+#padset select,#padset input{background:#fff;color:#2a2017;border-color:#e3bc2f}
+#padset .btn{background:#fff;border-color:#2a2017;color:#2a2017}
+#ruler{display:flex;align-items:center;gap:14px;margin:10px 0}
+#ruler i{display:block;border-radius:50%;background:#e5322d;flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-role="remote">
+<header>
+  <h1>ドッツカード フラッシュ</h1>
+  <p>Padにドッツ、iPhoneに数式。親が読んで「次へ」でめくります</p>
+  <nav id="roles" aria-label="使い方">
+    <button type="button" data-role-btn="remote">操作（iPhone）</button>
+    <button type="button" data-role-btn="pad">ドッツ表示（Pad）</button>
+    <button type="button" data-role-btn="single">1台で使う</button>
+  </nav>
+</header>
+
+<section id="stage" class="wrap" data-view="single" aria-label="カード">
+  <div id="cardbox"><svg id="card" role="img" aria-label="ドッツカード"></svg><div id="msg">スタートを押してね</div><div id="eq"></div></div>
+  <div class="bar">
+    <button class="btn main" type="button" data-act="start">スタート</button>
+    <button class="btn" type="button" data-act="prev" hidden>前へ</button>
+    <button class="btn main" type="button" data-act="next" hidden>次へ</button>
+    <button class="btn" type="button" data-act="pause" hidden>一時停止</button>
+    <button class="btn" type="button" data-act="stop" hidden>やめる</button>
+    <span class="prog"></span>
+  </div>
+  <p class="status" role="status"></p>
+</section>
+
+<section id="remote" class="wrap" data-view="remote" aria-label="操作">
+  <div id="pair">
+    <label for="pairCode"><b>Padのコード</b></label>
+    <input type="text" id="pairCode" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="000000">
+    <button class="btn" type="button" id="pairBtn">つなぐ</button>
+    <p id="rConn" class="ng">Padに出ている6けたのコードを入れて「つなぐ」を押してね</p>
+  </div>
+  <div id="rPanel">
+    <div id="rTop"><span class="prog"></span><span id="rAns"></span></div>
+    <div id="rCap"></div>
+    <div id="rEq">スタートを押してね</div>
+    <div id="rNow"></div>
+    <div id="rSay"></div>
+  </div>
+  <div class="bar">
+    <button class="btn main" type="button" data-act="next" hidden>次へ</button>
+    <button class="btn main" type="button" data-act="start">スタート</button>
+    <button class="btn" type="button" data-act="prev" hidden>前へ</button>
+    <button class="btn" type="button" data-act="pause" hidden>一時停止</button>
+    <button class="btn" type="button" data-act="stop" hidden>やめる</button>
+  </div>
+  <p class="status" role="status"></p>
+  <p id="rHelp">使い方：大きく出ている「つぎ」の式を読み、答えの数を言うときに「次へ」を押すと、Padにその数のドッツが出ます。2台ともインターネットにつながっている必要があります（同じWi-Fiだとより安定します）。</p>
+</section>
+
+<section id="set" data-mode="calc" data-view="single remote">
+  <h2>せってい</h2>
+  <div class="grid">
+    <fieldset>
+      <legend>モード</legend>
+      <div class="row">
+        <label class="chip"><input type="radio" name="mode" value="shichida">七田式（日目）</label>
+        <label class="chip"><input type="radio" name="mode" value="calc" checked>けいさん</label>
+        <label class="chip"><input type="radio" name="mode" value="num">ドッツ（数だけ）</label>
+        <label class="chip"><input type="radio" name="mode" value="digit">数字カード</label>
+        <label class="chip"><input type="radio" name="mode" value="custom">数式を入力</label>
+      </div>
+    </fieldset>
+    <fieldset data-only="shichida">
+      <legend>七田式（日目）</legend>
+      <div class="row"><span>何日目</span><select id="day"></select></div>
+      <p class="note" id="sdNote"></p>
+    </fieldset>
+    <fieldset data-only="num">
+      <legend>数だけ</legend>
+      <div class="row"><span>はんい</span><input type="number" id="from" min="1" max="100" value="1"> 〜 <input type="number" id="to" min="1" max="100" value="10"></div>
+      <div class="row"><span>じゅんばん</span><select id="order"><option value="seq">小さい順</option><option value="rand">ランダム</option></select></div>
+    </fieldset>
+    <fieldset data-only="digit">
+      <legend>数字カード</legend>
+      <div class="row"><span>はんい</span><input type="number" id="digFrom" min="0" max="100" value="1"> 〜 <input type="number" id="digTo" min="0" max="100" value="15"></div>
+      <div class="row"><span>じゅんばん</span><select id="digOrder"><option value="seq">小さい順</option><option value="rand">ランダム</option></select></div>
+      <div class="row"><label class="chip"><input type="checkbox" id="digAlt">ドッツと数字を交互に出す</label></div>
+      <p class="note">ドッツのかわりに数字そのものを大きく出します。</p>
+    </fieldset>
+
+    <fieldset data-only="calc">
+      <legend>けいさん</legend>
+      <div class="row"><span>しゅるい</span>
+        <label class="chip"><input type="checkbox" id="opAdd" checked>＋</label>
+        <label class="chip"><input type="checkbox" id="opSub">−</label>
+        <label class="chip"><input type="checkbox" id="opMul">×</label>
+        <label class="chip"><input type="checkbox" id="opDiv">÷</label>
+      </div>
+      <div class="row"><span>答えのはんい</span><input type="number" id="ansMin" min="1" max="100" value="1"> 〜 <input type="number" id="ansMax" min="1" max="100" value="10"></div>
+      <div class="row"><span>枚数</span><select id="count"><option>5</option><option selected>10</option><option>15</option><option>20</option><option>30</option></select></div>
+      <p class="note">1回のセットの中で、答え（ドッツの数）は重なりません。はんいが枚数より狭いときは、はんいの数だけ出します。</p>
+    </fieldset>
+    <fieldset data-only="custom">
+      <legend>数式を入力</legend>
+      <textarea id="custom" placeholder="例：1+1, 2+3, 5-2, 3×2, 8÷4, 7">1+1, 2+1, 3+2, 4+4, 5+3</textarea>
+      <p class="note">カンマか改行で区切ります。数だけ（例：7）も入れられます。答えは0〜100まで。</p>
+      <p class="note warn" id="err"></p>
+      <div class="row"><label class="chip"><input type="checkbox" id="shuffle">順番をまぜる</label></div>
+    </fieldset>
+    <fieldset>
+      <legend>めくり方</legend>
+      <div class="row"><span>めくり方</span><select id="flip"><option value="manual">手動（次へを押す）</option><option value="auto">自動</option></select></div>
+      <div class="row ronly"><span>iPhoneの表示</span><select id="rLayout"><option value="next">次の式を大きく・今の式を小さく</option><option value="cur">今の式を大きく・次の式を小さく</option></select></div>
+      <div class="row"><span>自動の間隔</span><select id="gap"><option value="0.5">0.5秒</option><option value="1">1秒</option><option value="1.5">1.5秒</option><option value="2" selected>2秒</option><option value="3">3秒</option><option value="4">4秒</option></select></div>
+      <div class="row"><span>ドットの色</span><select id="color"><option value="#e5322d">赤</option><option value="#1f5fd1">青</option><option value="#222222">黒</option></select></div>
+      <div class="row sonly"><label class="chip"><input type="checkbox" id="showEq">数式を文字でも出す</label></div>
+      <p class="note">キーボードやプレゼン用リモコンなら、→・スペース・PageDownで次へ、←で前へ。</p>
+    </fieldset>
+    <fieldset>
+      <legend>読み上げ（親が読むならオフ）</legend>
+      <div class="row"><label class="chip"><input type="checkbox" id="voiceOn">端末に読ませる</label><button class="btn" id="test" type="button">声をためす</button></div>
+      <div class="row ronly"><span>鳴らす端末</span><select id="speakOn"><option value="pad">ドッツ表示（Pad）</option><option value="ctrl">操作（iPhone）</option></select></div>
+      <div class="row"><span>声</span><select id="voice" data-voice><option value="">おまかせ</option></select></div>
+      <div class="row"><span>速さ</span><select id="rate"><option value="0.75">ゆっくり</option><option value="0.9">すこしゆっくり</option><option value="1" selected>ふつう</option><option value="1.2">はやめ</option><option value="1.45">はやい</option></select></div>
+      <div class="row"><span>「＝」の読み</span><select id="eqw"><option value="wa">は（さん たす に は ご）</option><option value="eq">イコール</option></select></div>
+      <div class="row"><span>数式のとき</span><select id="readAns"><option value="all">式をぜんぶ読む</option><option value="ans">答えだけ読む</option></select></div>
+      <p class="note" id="vnote">端末に入っている日本語の声で読みます。</p>
+    </fieldset>
+    <fieldset class="sonly">
+      <legend>ドットの大きさ（直径18mm）</legend>
+      <div class="row"><span>画面の長い辺</span><input type="number" id="longMm" min="50" max="400" step="0.1" value="235.6"> mm</div>
+      <div class="row"><span>ずれ補正</span><input type="number" id="adj" min="-15" max="15" step="0.5" value="0"> %</div>
+      <p class="note">はじめはRedmi Pad SEの画面（235.6mm）です。</p>
+    </fieldset>
+  </div>
+</section>
+
+<div id="pad" aria-label="ドッツ表示">
+  <svg id="padsvg" role="img" aria-label="ドッツ"></svg>
+  <div id="padov">
+    <h2>iPhoneにこのコードを入れてね</h2>
+    <div id="padCode">------</div>
+    <p id="padConn">じゅんびしています…</p>
+    <p id="padMsg">画面をタップすると全画面になります</p>
+  </div>
+  <button id="padgear" type="button"><span id="padLed"></span>設定</button>
+  <div id="padset" hidden>
+    <h3>Padの設定</h3>
+    <div class="row"><span>画面の長い辺</span><input type="number" id="padLong" min="50" max="400" step="0.1" value="235.6"> mm</div>
+    <div class="row"><span>ずれ補正</span><input type="number" id="padAdj" min="-15" max="15" step="0.5" value="0"> %</div>
+    <div id="ruler"><i id="rulerDot"></i><span>この丸の直径が18mmになるはずです。定規で測ってずれていたら補正を変えてください。</span></div>
+    <div class="row"><span>端末の声</span><select id="padVoice" data-voice><option value="">おまかせ</option></select></div>
+    <p class="note" id="padInfo"></p>
+    <div class="row"><button class="btn" type="button" id="padNewCode">コードを変える</button><button class="btn" type="button" id="padBack">ほかの使い方にする</button><button class="btn" type="button" id="padClose">とじる</button></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const $$=s=>[...document.querySelectorAll(s)];
+const synth=('speechSynthesis' in window)?window.speechSynthesis:null;
+const K='dotsflashSA1',RK='dotsflashSARole',PFX='dotsflash-v1-';
+const COLORS=['#e5322d','#1f5fd1','#222222'];
+const ROLES=['single','remote','pad'];
+
+/* 七田式ドッツの日ごとの数式。書き方の例： 1:['1+1','2+1'], 2:['3+2','5-1'], */
+const SH_R=(a,b,f)=>Array.from({length:b-a+1},(_,i)=>f(a+i));
+const SH_S=(a,b)=>[...SH_R(a,b,n=>'#'+n),...SH_R(a,b,n=>[String(n),'#'+n]).flat()];
+const SHICHIDA={1:SH_R(1,10,String),2:SH_R(6,15,String),3:SH_R(11,20,String),4:SH_R(16,25,String),5:SH_R(21,30,String),6:SH_R(26,35,String),7:SH_R(31,40,String),8:SH_R(36,45,String),9:SH_R(41,50,String),55:SH_S(1,15),56:SH_S(16,30),57:SH_S(31,40),58:SH_S(41,50)};
+`10:1+1 1+2 1+3 1+4 1+5 1+6 1+7 1+8 1+9
+11:2+2 2+3 2+4 2+5 2+6 2+7 2+8
+12:3+2 3+3 3+4 3+5 3+6 3+7 3+8
+13:4+2 4+3 4+4 4+5 4+6 4+7 4+8
+14:5+2 5+3 5+4 5+5 5+6 5+7 5+8
+15:8+2 5+3 4+5 2+3 3+1 6+1 4+2 1+2 1+1
+16:12+14 7+31 28+6 14+17 23+7 24+3 11+26 9+4 5+27 21+4
+17:14+6 7+8 4+5 11+8 9+13 12+6 8+9 17+22 5+32 18+23
+18:7+11 13+12 8+9 21+18 18+11 5+26 3+9 7+31 6+17 17+23
+19:15+22 3+17 12+30 11+11 2+29 24+17 19+2 8+26 3+41 7+16
+20:10-1 10-2 10-3 10-4 10-5 10-6 10-7 10-8 10-9
+21:20-1 20-4 20-5 20-7 20-11 20-12 20-14 20-18 20-19
+22:30-1 30-2 30-3 30-5 30-7 30-8 30-11 30-20 30-22 30-29
+23:19-6 20-5 11-10 31-9 25-6 45-13 17-11 12-8 33-13 22-6
+24:39-27 12-6 21-4 16-9 41-12 50-6 32-18 28-5 48-14 16-7
+25:2×2 2×3 2×4 2×5 2×6 2×7 2×8 2×9
+26:3×2 3×3 3×4 3×5 3×6 3×7 3×8
+27:4×4 4×5 4×6 4×7 4×8 4×9
+28:5×5 5×6 5×7 5×8 5×9
+29:6×4 6×5 6×6 6×7 6×8
+30:7×1 7×2 7×3 7×4 7×5 7×6 7×7
+31:8×1 8×2 8×3 8×4 8×5 8×6
+32:9×1 9×2 9×3 9×4 9×5
+33:10×1 10×2 10×3 10×4 10×5
+34:3×2 4×3 3×7 10×4 3×16 3×6 15×3 5×6 13×3 5×4
+35:6÷2 10÷2 14÷2 18÷2 20÷2 24÷2 26÷2 46÷2 50÷2 34÷2 4÷2 16÷2
+36:6÷3 9÷3 12÷3 15÷3 18÷3 27÷3 30÷3 33÷3 36÷3 39÷3 42÷3 45÷3
+37:8÷4 12÷4 16÷4 20÷4 24÷4 28÷4 32÷4 36÷4 40÷4 44÷4 48÷4
+38:10÷5 15÷5 20÷5 25÷5 30÷5 35÷5 40÷5 45÷5 50÷5
+39:12÷6 18÷6 24÷6 30÷6 36÷6 42÷6 48÷6
+40:3+2-1 23+12+1 44-4+2 31-31+16 10-2+1 7-2+10 20-3+21 15-5+15 9+2-6 7+3-2
+41:18+4-8 32-2+10 6+8-7 26-20+9 40-12+8 14+39-8 29-9+5 46-4-12 34+8-20
+42:36-18+7 25+23-19 15+3-10 30-9+13 52-49+16 8+9-6 27+18-8 34-15+8 5+9+8 4+8+11
+43:1×2×3 5×1×2 2×5×5 3×2×4 3×3×5 2×3×2 4×2×5 3×1×1 1×2×2 3×2×6
+44:2×2×3 5×1×3 3×3×3 7×2×2 17×2×1 2×4×2 2×8×3 4×3×3 11×2×2 3×7×2
+45:6÷2÷3 20÷5÷2 80÷4÷4 60÷2÷5 64÷2÷8 68÷2÷2 54÷2÷3 45÷3÷5 90÷3÷2 40÷2÷1
+46:48÷6÷2 84÷2÷7 32÷2÷2 24÷4÷2 64÷4÷8 90÷6÷3 50÷10÷5 42÷1÷3 72÷2÷3 78÷2÷1
+47:2×2÷2 3×2÷6 4÷2×3 6÷2×3 5÷1×5 5×2÷1 7×3÷3 3×8÷2 1×4÷1 6×1÷2
+48:6×2÷4 9÷3×2 50÷5×2 2×10÷2 9÷1×3 6÷2×6 7×5÷1 4÷4×8 3×5÷3 8×4÷2
+49:(2-1)×3 (4+5)×5 (3+1)×3 (5-2)×2 (14-3)×4 (4+3)×7 (1+3)×9 (26-20)×5 (7+3)×5 (40-37)×6
+50:(6+10)÷2 (20-10)÷5 (42-2)÷4 (56-20)÷6 2×3-3 5×8+2 16÷2-3 18÷9+7 14×3+4 52÷26-1
+51:(8+4)÷4 (9-3)×2 (50-5)÷5 (2+10)×3 (9-1)÷4 (62-8)÷9 7×3+12 18÷9-1 32÷4+13 81÷9-9
+52:(18+3)×2 (11+21)÷8 (7-5)×6 (29-11)÷2 (5+15)÷10 (23+33)÷7 (43-36)×4 (11+8)×2 (40-24)×3 (16-7)×3
+53:45÷9×4 8×5÷4 9÷3×2 8×4÷2 50÷5×4 3×10÷2 14÷7×6 4×8÷4 8×3÷1 7×7÷7
+54:(75-50)×2-10 (18+4)÷11+5 (7+14)×3-17 (63-23)÷10+12 (52+12)÷2-30
+59:5+8 17+6 11+33 10+20 36+9 28+13 22+12
+60:17-6 27-22 52-11 36-3 29-21 43-25 19-7 50-10 24-8 32-13
+61:13×2 4×12 3×11 25×2 2×16 3×14 23×2
+62:14÷7 21÷7 28÷7 35÷7 42÷7 49÷7 56÷7 63÷7 70÷7
+63:43+8-9 9-4+8 28+9-14 29+7-18 (32-8)×3-24 (85-60)÷5+12 (20+50)÷10+3`.split('\n').forEach(l=>{const i=l.indexOf(':');SHICHIDA[+l.slice(0,i)]=l.slice(i+1).trim().split(/\s+/)});
+const shStep=d=>d<=9?'数を読み上げる':d<=14?'たし算1':d<=19?'たし算2':d<=24?'ひき算':d<=34?'かけ算':d<=39?'わり算':d<=54?'三項式など':d<=58?'数字':'数式';
+
+
+const ids=['from','to','order','digFrom','digTo','digOrder','digAlt','opAdd','opSub','opMul','opDiv','ansMin','ansMax','count','custom','shuffle','voiceOn','voice','rate','eqw','readAns','gap','color','showEq','day','flip','speakOn','longMm','adj','padLong','padAdj','padVoice','rLayout','pairCode'];
+const U=['','いち','に','さん','よん','ご','ろく','なな','はち','きゅう'];
+const T=['','じゅう','にじゅう','さんじゅう','よんじゅう','ごじゅう','ろくじゅう','ななじゅう','はちじゅう','きゅうじゅう'];
+const ja=n=>n===0?'ぜろ':n===100?'ひゃく':T[Math.floor(n/10)]+U[n%10];
+const W={'+':'たす','-':'ひく','×':'かける','÷':'わる'};
+const S={'+':'+','-':'−','×':'×','÷':'÷'};
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,Number.isFinite(v)?v:a));
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+
+let voices=[],savedVoice={};
+let deck=[],idx=-1,run=0,paused=false,resumeFn=null,busy=false;
+const ep=Math.random().toString(36).slice(2,8);let seq=0,curKey='',pending=null,lastPayload=null;
+let padCur=null,padLastKey='',padActive=false,wl=null;
+
+/* ---------- 設定の保存 ---------- */
+const mode=()=>{const r=document.querySelector('input[name=mode]:checked');return r?r.value:'calc'};
+const role=()=>document.body.dataset.role;
+function save(){const o={mode:mode()};ids.forEach(id=>{const e=$('#'+id);o[id]=e.type==='checkbox'?e.checked:e.value});store.set(K,JSON.stringify(o))}
+function load(){try{const o=JSON.parse(store.get(K)||'null');if(!o)return;ids.forEach(id=>{if(!(id in o))return;const e=$('#'+id);if(e.type==='checkbox')e.checked=!!o[id];else if(e.hasAttribute('data-voice'))savedVoice[id]=String(o[id]);else{e.value=String(o[id]);if(e.tagName==='SELECT'&&e.selectedIndex<0)e.selectedIndex=0}});if(['num','digit','calc','shichida','custom'].includes(o.mode))document.querySelector('input[name=mode][value='+o.mode+']').checked=true}catch(e){}}
+
+/* ---------- 声 ---------- */
+function fillVoices(){
+  if(!synth)return;
+  voices=synth.getVoices().filter(v=>/^ja/i.test(v.lang));
+  $$('select[data-voice]').forEach(sel=>{
+    const cur=sel.value||savedVoice[sel.id]||'';
+    sel.innerHTML='<option value="">おまかせ</option>';
+    voices.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=v.name;sel.append(o)});
+    if(cur&&voices.some(v=>v.name===cur))sel.value=cur;
+  });
+  if(!voices.length)$('#vnote').textContent='この端末に日本語の声が見つかりません。端末の設定で日本語の読み上げ音声を追加してください。';
+}
+function stopSpeech(){if(synth)synth.cancel()}
+function speak(text,o){
+  stopSpeech();
+  return new Promise(res=>{
+    if(!synth||!text){res();return}
+    const u=new SpeechSynthesisUtterance(text);
+    u.lang='ja-JP';
+    const v=voices.find(v=>v.name===o.voice);if(v)u.voice=v;
+    u.rate=o.rate||1;
+    let done=false;
+    const fin=()=>{if(done)return;done=true;clearTimeout(t);res()};
+    u.onend=fin;u.onerror=fin;
+    const t=setTimeout(fin,2500+text.length*320/u.rate);
+    window.__utt=u;
+    synth.speak(u);
+  });
+}
+/* 式を読み、答えを読む瞬間にドッツを切りかえる */
+async function speakParts(pre,post,o,onPost,alive){
+  if(!pre){if(alive())onPost();if(post&&alive())await speak(post,o);return}
+  await speak(pre,o);
+  if(!alive())return;
+  onPost();
+  await speak(post,o);
+}
+const vo=()=>({rate:+$('#rate').value||1,voice:$('#voice').value});
+
+/* ---------- 18mmのドット配置（単位はmm） ---------- */
+function layMM(n,Wm,Hm){
+  const D=18,m=3;
+  if(n<=0)return{d:D,pts:[]};
+  const rsa=(d,g)=>{
+    const r=d/2,md=(d+g)**2,x0=m+r,x1=Wm-m-r,y0=m+r,y1=Hm-m-r;
+    if(x1<x0||y1<y0)return null;
+    const pts=[];let f=0;
+    while(pts.length<n&&f<1500){
+      const x=x0+Math.random()*(x1-x0),y=y0+Math.random()*(y1-y0);let ok=true;
+      for(const p of pts){const dx=p[0]-x,dy=p[1]-y;if(dx*dx+dy*dy<md){ok=false;break}}
+      if(ok){pts.push([x,y]);f=0}else f++;
+    }
+    return pts.length===n?pts:null;
+  };
+  const hex=(d,g)=>{
+    const p=d+g,rh=p*Math.sqrt(3)/2,r=d/2,out=[];
+    const cols=Math.floor((Wm-2*m-d-p/2)/p)+1,rows=Math.floor((Hm-2*m-d)/rh)+1;
+    if(cols<1||rows<1)return out;
+    const ox=(Wm-((cols-1)*p+p/2+d))/2+r,oy=(Hm-((rows-1)*rh+d))/2+r;
+    for(let j=0;j<rows;j++)for(let k=0;k<cols;k++)out.push([ox+k*p+(j%2?p/2:0),oy+j*rh]);
+    return out;
+  };
+  const area=Math.max(1,(Wm-2*m)*(Hm-2*m));
+  for(const g of [6,4,2.5,1.5]){
+    if(n*Math.PI*((D+g)/2)**2/area>0.4)continue;
+    for(let a=0;a<3;a++){const p=rsa(D,g);if(p)return{d:D,pts:p}}
+  }
+  for(const g of [3,1.5,0.8]){
+    const h=hex(D,g);
+    if(h.length>=n){const j=Math.min(g,2)*0.45;return{d:D,pts:shuffle(h).slice(0,n).map(([x,y])=>[x+(Math.random()-.5)*j,y+(Math.random()-.5)*j])}}
+  }
+  let d=D;
+  for(let k=0;k<60;k++){d*=0.95;const h=hex(d,0.8);if(h.length>=n)return{d,pts:shuffle(h).slice(0,n),shrunk:true}}
+  return{d,pts:[],shrunk:true};
+}
+const ppm=(longId,adjId)=>Math.max(screen.width,screen.height)/(clamp(+$('#'+longId).value,50,400)||235.6)*(1+clamp(+$('#'+adjId).value,-15,15)/100);
+function draw(svg,n,wpx,hpx,color,bottomMm,k){
+  const Wm=wpx/k,Hm=hpx/k,L=layMM(n,Wm,Hm-bottomMm),r=(L.d/2).toFixed(2);
+  svg.setAttribute('viewBox',`0 0 ${Wm.toFixed(2)} ${Hm.toFixed(2)}`);
+  svg.innerHTML=L.pts.map(p=>`<circle cx="${p[0].toFixed(2)}" cy="${p[1].toFixed(2)}" r="${r}" fill="${color}"/>`).join('');
+  return L;
+}
+function drawFace(svg,n,face,wpx,hpx,color,bottomMm,k){
+  if(face!=='num')return draw(svg,n,wpx,hpx,color,bottomMm,k);
+  const Wm=wpx/k,Hm=hpx/k,h=Hm-bottomMm,fs=Math.min(h*0.7,Wm*(String(n).length>2?0.38:String(n).length>1?0.55:0.8));
+  svg.setAttribute('viewBox',`0 0 ${Wm.toFixed(2)} ${Hm.toFixed(2)}`);
+  svg.innerHTML=`<text x="${(Wm/2).toFixed(2)}" y="${(h/2).toFixed(2)}" font-size="${fs.toFixed(2)}" font-weight="900" text-anchor="middle" dominant-baseline="central" font-family="Arial,Helvetica,sans-serif" fill="${color}">${Number(n)|0}</text>`;
+  return{};
+}
+
+/* ---------- 問題づくり ---------- */
+function makeCalc(op,ans,hi){
+  if(op==='+'){if(ans<2)return null;const a=rnd(1,ans-1);return{a,op,b:ans-a,ans}}
+  if(op==='-'){if(ans>=100)return null;const up=hi-ans>=1?hi-ans:Math.min(10,100-ans);const b=rnd(1,up);return{a:ans+b,op,b,ans}}
+  const list=[];
+  if(op==='×'){for(let a=1;a<=10;a++)for(let b=1;b<=10;b++)if(a*b===ans)list.push({a,op,b,ans})}
+  else{for(let d=1;d<=10&&ans*d<=100;d++)list.push({a:ans*d,op,b:d,ans})}
+  return list.length?list[rnd(0,list.length-1)]:null;
+}
+const OPN={'+':'+','-':'-','−':'-','ー':'-','‐':'-','×':'×','x':'×','X':'×','*':'×','÷':'÷','/':'÷'};
+function tokenize(s){
+  const t=[];let i=0;
+  while(i<s.length){
+    const ch=s[i];
+    if(/\d/.test(ch)){let j=i;while(j<s.length&&/\d/.test(s[j]))j++;t.push(+s.slice(i,j));i=j}
+    else if(OPN[ch]){t.push(OPN[ch]);i++}
+    else if(ch==='('||ch===')'){t.push(ch);i++}
+    else return null;
+  }
+  return t;
+}
+function evalT(t){
+  let p=0;
+  const factor=()=>{const v=t[p];if(typeof v==='number'){p++;return v}if(v==='('){p++;const r=expr();if(t[p]!==')')throw 0;p++;return r}throw 0};
+  const term=()=>{let v=factor();while(t[p]==='×'||t[p]==='÷'){const o=t[p++],r=factor();v=o==='×'?v*r:(r?v/r:NaN)}return v};
+  const expr=()=>{let v=term();while(t[p]==='+'||t[p]==='-'){const o=t[p++],r=term();v=o==='+'?v+r:v-r}return v};
+  try{const v=expr();return p===t.length?v:NaN}catch(e){return NaN}
+}
+function parse(txt){
+  const items=[],bad=[];
+  txt.normalize('NFKC').split(/[,、，\n;；]+/).map(s=>s.replace(/\s/g,'').replace(/=.*$/,'')).filter(Boolean).forEach(s=>{
+    let m=s.match(/^#(\d+)$/);
+    if(m){const n=+m[1];if(n<=100)items.push({ans:n,numeral:true});else bad.push(s);return}
+    m=s.match(/^(\d+)$/);
+    if(m){const n=+m[1];if(n<=100)items.push({ans:n});else bad.push(s);return}
+    const t=tokenize(s);
+    if(!t||t.length<3){bad.push(s);return}
+    let v=evalT(t);
+    if(Math.abs(v-Math.round(v))<1e-9)v=Math.round(v);
+    if(Number.isInteger(v)&&v>=0&&v<=100)items.push({ans:v,expr:t});else bad.push(s);
+  });
+  return{items,bad};
+}
+function setStatus(t){$$('.status').forEach(e=>e.textContent=t)}
+function build(){
+  const m=mode();let items=[];
+  $('#err').textContent='';
+  if(m==='num'){
+    let a=clamp(+$('#from').value,1,100),b=clamp(+$('#to').value,1,100);
+    if(a>b)[a,b]=[b,a];
+    for(let n=a;n<=b;n++)items.push({ans:n});
+    if($('#order').value==='rand')shuffle(items);
+  }else if(m==='digit'){
+    let a=clamp(+$('#digFrom').value,0,100),b=clamp(+$('#digTo').value,0,100);
+    if(a>b)[a,b]=[b,a];
+    const ns=[];for(let n=a;n<=b;n++)ns.push(n);
+    if($('#digOrder').value==='rand')shuffle(ns);
+    ns.forEach(n=>{if($('#digAlt').checked)items.push({ans:n});items.push({ans:n,numeral:true})});
+  }else if(m==='calc'){
+    const ops=[['opAdd','+'],['opSub','-'],['opMul','×'],['opDiv','÷']].filter(x=>$('#'+x[0]).checked).map(x=>x[1]);
+    if(!ops.length){setStatus('計算のしゅるいを1つ以上えらんでね');return null}
+    let lo=clamp(Math.round(+$('#ansMin').value),1,100),hi=clamp(Math.round(+$('#ansMax').value),1,100);
+    if(lo>hi)[lo,hi]=[hi,lo];
+    const N=+$('#count').value,answers=[];
+    for(let n=lo;n<=hi;n++)answers.push(n);
+    for(const ans of shuffle(answers)){
+      if(items.length>=N)break;
+      for(const op of shuffle(ops.slice())){const q=makeCalc(op,ans,hi);if(q){items.push(q);break}}
+    }
+    if(!items.length){setStatus('このはんいでは、えらんだ計算の問題が作れません');return null}
+    if(items.length<N)setStatus(`答えが重ならないように、${items.length}枚にしました`);
+  }else if(m==='shichida'){
+    const d=+$('#day').value,list=SHICHIDA[d];
+    if(!list||!list.length){setStatus(d+'日目の数式はまだ登録されていません');return null}
+    items=parse(list.join(',')).items;
+  }else{
+    const r=parse($('#custom').value);
+    if(r.bad.length)$('#err').textContent='読めなかった式：'+r.bad.join('、');
+    if(!r.items.length){setStatus('数式を入力してね');return null}
+    items=r.items;
+    if($('#shuffle').checked)shuffle(items);
+  }
+  const onlyAns=$('#readAns').value==='ans',ew=$('#eqw').value==='eq'?'いこーる':'わ';
+  const rd=n=>n<=100?ja(n):String(n);
+  const WD={'+':'たす','-':'ひく','×':'かける','÷':'わる','(':'かっこ',')':'かっことじ'};
+  return items.map(x=>{
+    if(x.numeral)return{ans:x.ans,face:'num',pre:'',post:ja(x.ans),say:ja(x.ans),text:'数字 '+x.ans};
+    const tk=x.expr||(x.op?[x.a,x.op,x.b]:null);
+    const pre=tk&&!onlyAns?tk.map(v=>typeof v==='number'?rd(v):WD[v]).join('、')+`、${ew}、`:'',post=ja(x.ans);
+    const text=tk?tk.map(v=>typeof v==='number'?String(v):(S[v]||v)).join(' ').replace(/\( /g,'(').replace(/ \)/g,')')+' = '+x.ans:String(x.ans);
+    return{ans:x.ans,face:'dots',pre,post,say:pre+post,text};
+  });
+}
+function fillDays(){
+  const sel=$('#day');
+  sel.innerHTML='';
+  for(let d=1;d<=63;d++){const o=document.createElement('option');o.value=d;o.textContent=d+'日目　'+shStep(d)+(SHICHIDA[d]&&SHICHIDA[d].length?'':'（未登録）');sel.append(o)}
+  const n=Object.keys(SHICHIDA).length;
+  $('#sdNote').textContent=n?`${n}日分が登録されています。`:'まだ1日分も登録されていません。';
+}
+
+/* ---------- 1台で使うときの表示 ---------- */
+let singleCur=null;
+function showSingle(c){
+  singleCur=c;
+  const box=$('#cardbox'),bottom=$('#showEq').checked?14:0;
+  const L=drawFace($('#card'),c.ans,c.face,box.clientWidth,box.clientHeight,$('#color').value,bottom,ppm('longMm','adj'));
+  $('#eq').textContent=$('#showEq').checked?c.text:'';
+  $('#msg').textContent='';
+  if(L&&L.shrunk)setStatus('この数は18mmでは入りきらないので、ドットを小さくしています');
+}
+function blankSingle(t){singleCur=null;$('#card').innerHTML='';$('#eq').textContent='';$('#msg').textContent=t}
+
+/* ---------- 2台のつながり（Wi-Fi経由・ログイン不要） ---------- */
+let peer=null,conns=[],cPeer=null,ctrlConn=null,linkOK=false,retryT=0,idTries=0,padCode='';
+const hasPeer=()=>typeof window.Peer==='function';
+const fmtCode=c=>c.replace(/(\d{3})(\d{3})/,'$1 $2');
+function padLink(){return conns.some(c=>c.open)}
+function updConn(msg){
+  const r=$('#rConn');
+  if(role()==='remote'){
+    if(!hasPeer()){r.textContent='通信の部品が読み込めませんでした。ページを開き直してください';r.className='ng'}
+    else if(linkOK){r.textContent='Padとつながっています';r.className='ok'}
+    else{r.textContent=msg||'Padに出ている6けたのコードを入れて「つなぐ」を押してね';r.className='ng'}
+  }
+  if(role()==='pad'){
+    const ok=padLink();
+    $('#padLed').classList.toggle('ok',ok);
+    $('#padConn').textContent=!hasPeer()?'通信の部品が読み込めませんでした':msg||(peer&&peer.open?'iPhoneからつながるのを待っています':'じゅんびしています…');
+    $('#padInfo').textContent=ok?'iPhoneとつながっています':'iPhoneとつながっていません（コード '+fmtCode(padCode)+'）';
+    $('#padov').hidden=ok||!!padCur;
+  }
+}
+function padStart(fresh){
+  if(!hasPeer()){updConn();return}
+  if(peer){try{peer.destroy()}catch(e){}}
+  conns=[];
+  if(fresh||!/^\d{6}$/.test(padCode))padCode=(!fresh&&store.get('dotsflashSACode'))||String(rnd(100000,999999));
+  if(!/^\d{6}$/.test(padCode))padCode=String(rnd(100000,999999));
+  store.set('dotsflashSACode',padCode);
+  $('#padCode').textContent=fmtCode(padCode);
+  const p=peer=new Peer(PFX+padCode,{debug:0});
+  p.on('open',()=>{idTries=0;updConn()});
+  p.on('connection',c=>{
+    c.on('open',()=>{conns.push(c);updConn();try{c.send({t:'hello'})}catch(e){}});
+    c.on('data',d=>onPadData(d,c));
+    c.on('close',()=>{conns=conns.filter(x=>x!==c);updConn()});
+    c.on('error',()=>{});
+  });
+  p.on('disconnected',()=>{if(p!==peer)return;updConn('つなぎ直しています…');setTimeout(()=>{try{if(p===peer&&!p.destroyed&&p.disconnected)p.reconnect()}catch(e){}},2000)});
+  p.on('error',e=>{
+    if(p!==peer)return;
+    if(e.type==='unavailable-id'){idTries++;updConn('つなぎ直しています…');if(idTries>4){padCode='';idTries=0}setTimeout(()=>padStart(!padCode),3000)}
+    else if(['network','server-error','socket-error','socket-closed','browser-incompatible'].includes(e.type)){updConn('インターネットにつながりません。Wi-Fiを確認してね');setTimeout(()=>{if(p===peer)padStart()},5000)}
+  });
+}
+function ctrlConnect(){
+  const code=($('#pairCode').value||'').replace(/\D/g,'');
+  $('#pairCode').value=code;save();
+  if(code.length!==6){updConn('6けたのコードを入れてね');return}
+  if(!hasPeer()){updConn();return}
+  clearTimeout(retryT);
+  if(!cPeer||cPeer.destroyed){
+    const p=cPeer=new Peer({debug:0});
+    p.on('open',connectTo);
+    p.on('error',e=>{if(p!==cPeer)return;if(e.type==='peer-unavailable')updConn('Padが見つかりません。Padでこのページを開いて「ドッツ表示（Pad）」を選び、コードを確かめてね');else updConn('インターネットにつながりません。Wi-Fiを確認してね');retry()});
+    p.on('disconnected',()=>{setTimeout(()=>{try{if(p===cPeer&&!p.destroyed&&p.disconnected)p.reconnect()}catch(e){}},2000)});
+    updConn('つないでいます…');
+  }else if(cPeer.open)connectTo();
+  else if(cPeer.disconnected){try{cPeer.reconnect()}catch(e){cPeer=null;retry()}}
+}
+function connectTo(){
+  const code=($('#pairCode').value||'').replace(/\D/g,'');
+  if(code.length!==6||!cPeer||!cPeer.open)return;
+  if(ctrlConn){const o=ctrlConn;ctrlConn=null;try{o.close()}catch(e){}}
+  linkOK=false;updConn('つないでいます…');
+  const c=ctrlConn=cPeer.connect(PFX+code,{reliable:true});
+  const to=setTimeout(()=>{if(ctrlConn===c&&!c.open){try{c.close()}catch(e){}retry()}},9000);
+  c.on('open',()=>{clearTimeout(to);if(ctrlConn!==c)return;linkOK=true;updConn();send()});
+  c.on('data',d=>onCtrlData(d));
+  c.on('close',()=>{if(ctrlConn!==c)return;linkOK=false;updConn('Padとの接続が切れました。つなぎ直しています…');retry()});
+  c.on('error',()=>{});
+}
+function retry(){clearTimeout(retryT);retryT=setTimeout(()=>{if(role()==='remote'&&!linkOK)ctrlConnect()},4000)}
+function send(){if(role()==='remote'&&linkOK&&ctrlConn&&ctrlConn.open&&lastPayload){try{ctrlConn.send(lastPayload)}catch(e){}}}
+function onCtrlData(d){
+  if(!d||typeof d!=='object')return;
+  if(d.t==='hello')send();
+  else if(d.t==='spoken'&&pending&&d.key===pending.k){const r=pending.res;pending=null;r()}
+  else if(d.t==='key'&&role()==='remote'){if(d.k==='next')next();else if(d.k==='prev')prev()}
+}
+
+/* ---------- 操作（iPhone）側 ---------- */
+function renderRemote(c,k){
+  const nx=k+1<deck.length?deck[k+1].text:null;
+  if($('#rLayout').value!=='cur'){
+    $('#rCap').textContent='つぎ';$('#rEq').textContent=nx===null?'さいご':nx;
+    $('#rNow').textContent='いま：'+c.text;
+  }else{
+    $('#rCap').textContent='いま';$('#rEq').textContent=c.text;
+    $('#rNow').textContent=nx===null?'これでさいご':'つぎ：'+nx;
+  }
+  $('#rSay').textContent='読み：'+c.say.replace(/、/g,' ').replace(/(^| )わ( |$)/g,'$1は$2');
+  $('#rAns').textContent=(c.face==='num'?'数字 ':'ドット ')+c.ans;
+}
+function readyRemote(){
+  const f=deck[0];
+  if($('#rLayout').value!=='cur'){$('#rCap').textContent='つぎ';$('#rEq').textContent=f.text;$('#rNow').textContent='Padはまだ白い画面です'}
+  else{$('#rCap').textContent='';$('#rEq').textContent='じゅんびOK';$('#rNow').textContent='つぎ：'+f.text}
+  $('#rSay').textContent='';$('#rAns').textContent='';
+}
+function idleRemote(t){$('#rCap').textContent='';$('#rEq').textContent=t;$('#rNow').textContent='';$('#rSay').textContent='';$('#rAns').textContent=''}
+function waitAck(k,ms){return new Promise(res=>{pending={k,res};setTimeout(()=>{if(pending&&pending.k===k)pending=null;res()},ms)})}
+
+/* ---------- 進め方 ---------- */
+async function go(k){
+  idx=k;const c=deck[k];seq++;curKey=ep+'-'+seq;
+  $$('.prog').forEach(e=>e.textContent=`${k+1} / ${deck.length}`);
+  const o=vo(),on=$('#voiceOn').checked;
+  const my=curKey,alive=()=>busy&&curKey===my;
+  if(role()==='remote'){
+    renderRemote(c,k);
+    const sp=on?$('#speakOn').value:'none';
+    const pay={t:'show',kind:'card',key:curKey,ans:c.ans,face:c.face,pre:c.pre,post:c.post,speak:sp==='pad'?'pad':'none',rate:o.rate,color:$('#color').value};
+    if(sp==='ctrl')return speakParts(c.pre,c.post,o,()=>{lastPayload=pay;send()},alive);
+    lastPayload=pay;send();
+    if(sp==='pad'&&linkOK)return waitAck(curKey,3500+c.say.length*320/o.rate);
+    return sleep(300);
+  }
+  if(!on){showSingle(c);return}
+  return speakParts(c.pre,c.post,o,()=>showSingle(c),alive);
+}
+function setBusy(b){
+  busy=b;const man=$('#flip').value==='manual';
+  $('#set').classList.toggle('busy',b);
+  $$('[data-act=start]').forEach(e=>e.hidden=b);
+  $$('[data-act=stop]').forEach(e=>e.hidden=!b);
+  $$('[data-act=pause]').forEach(e=>{e.hidden=!b||man;e.textContent='一時停止'});
+  $$('[data-act=next],[data-act=prev]').forEach(e=>e.hidden=!b||!man);
+  if(!b)$$('.prog').forEach(e=>e.textContent='');
+}
+function blankPayload(kind){seq++;lastPayload={t:'show',kind,key:ep+'-'+seq};send()}
+async function start(){
+  setStatus('');
+  const d=build();if(!d||!d.length)return;
+  deck=d;const id=++run;paused=false;stopSpeech();setBusy(true);idx=-1;
+  if($('#flip').value==='manual'){
+    if(role()==='remote'){readyRemote();blankPayload('ready');$$('.prog').forEach(e=>e.textContent=`0 / ${deck.length}`)}
+    else go(0);
+    return;
+  }
+  const gap=(+$('#gap').value||1)*1000;
+  for(let k=0;k<deck.length;k++){
+    if(paused)await new Promise(r=>{resumeFn=r});
+    if(id!==run)return;
+    await go(k);
+    if(id!==run)return;
+    await sleep(gap);
+    if(id!==run)return;
+  }
+  finish();
+}
+function next(){if(!busy||$('#flip').value!=='manual')return;stopSpeech();if(idx<deck.length-1)go(idx+1);else finish()}
+function prev(){if(!busy||$('#flip').value!=='manual'||idx<=0)return;stopSpeech();go(idx-1)}
+function endState(kind,t){
+  blankPayload(kind);
+  blankSingle(t);idleRemote(t);
+  $$('[data-act=start]').forEach(e=>e.textContent=kind==='end'?'もう一回':'スタート');
+}
+function finish(){run++;setBusy(false);idx=-1;endState('end','おしまい！')}
+function stop(){setStatus('');run++;paused=false;if(resumeFn){resumeFn();resumeFn=null}stopSpeech();setBusy(false);idx=-1;endState('ready','スタートを押してね')}
+function togglePause(){
+  if(!busy||$('#flip').value==='manual')return;
+  paused=!paused;
+  $$('[data-act=pause]').forEach(e=>e.textContent=paused?'つづける':'一時停止');
+  setStatus(paused?'このカードで止まります':'');
+  if(!paused&&resumeFn){resumeFn();resumeFn=null}
+}
+
+/* ---------- ドッツ表示（Pad）側 ---------- */
+function drawPad(){
+  if(!padCur){$('#padsvg').innerHTML='';return}
+  const r=$('#pad').getBoundingClientRect();
+  drawFace($('#padsvg'),padCur.n,padCur.face,r.width,r.height,padCur.color,0,ppm('padLong','padAdj'));
+}
+function onPadData(d,c){
+  if(role()!=='pad'||!d||typeof d!=='object'||d.t!=='show')return;
+  const key=String(d.key||'').slice(0,40);
+  if(!key||key===padLastKey)return;
+  padLastKey=key;
+  if(d.kind==='card'){
+    const n=Number(d.ans);if(!Number.isInteger(n)||n<0||n>100)return;
+    const nx={n,face:d.face==='num'?'num':'dots',color:COLORS.includes(d.color)?d.color:COLORS[0]};
+    const showIt=()=>{padCur=nx;drawPad();updConn()};
+    const pre=typeof d.pre==='string'?d.pre.slice(0,150):'',post=typeof d.post==='string'?d.post.slice(0,30):'';
+    if(d.speak==='pad'&&post){
+      speakParts(pre,post,{rate:clamp(+d.rate,0.5,2)||1,voice:$('#padVoice').value},showIt,()=>padLastKey===key)
+        .then(()=>{try{c.send({t:'spoken',key})}catch(e){}});
+    }else showIt();
+  }else{padCur=null;stopSpeech();drawPad();updConn()}
+}
+async function lockWake(){try{if(navigator.wakeLock&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}}
+function activatePad(){
+  padActive=true;
+  try{const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(p&&p.catch)p.catch(()=>{})}catch(e){}
+  lockWake();
+  if(synth){const u=new SpeechSynthesisUtterance(' ');u.volume=0;synth.speak(u)}
+  $('#padMsg').textContent='全画面になりました。つながると白い画面になります';
+}
+function updRuler(){const s=18*ppm('padLong','padAdj');const i=$('#rulerDot');i.style.width=s+'px';i.style.height=s+'px'}
+
+/* ---------- 役割の切りかえ ---------- */
+function setRole(r){
+  if(!ROLES.includes(r))r='remote';
+  if(r!==role()&&busy)stop();
+  document.body.dataset.role=r;
+  store.set(RK,r);
+  $$('[data-role-btn]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.roleBtn===r)));
+  if(r==='pad'){if(!peer||peer.destroyed)padStart();updRuler();drawPad()}
+  else if(peer){try{peer.destroy()}catch(e){}peer=null;conns=[]}
+  if(r==='remote'){if(/^\d{6}$/.test(($('#pairCode').value||'').replace(/\D/g,''))&&!linkOK)ctrlConnect()}
+  else{clearTimeout(retryT);if(ctrlConn){const o=ctrlConn;ctrlConn=null;try{o.close()}catch(e){}}linkOK=false}
+  if(r!=='pad'&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  if(r==='single'&&singleCur)showSingle(singleCur);
+  updConn();
+}
+
+/* ---------- イベント ---------- */
+document.addEventListener('click',e=>{
+  const a=e.target.closest('[data-act]');
+  if(a){const k=a.dataset.act;if(k==='start')start();else if(k==='next')next();else if(k==='prev')prev();else if(k==='pause')togglePause();else if(k==='stop')stop();return}
+  const rb=e.target.closest('[data-role-btn]');
+  if(rb){const r=rb.dataset.roleBtn;if(location.hash==='#'+r)setRole(r);else location.hash=r}
+});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(ROLES.includes(h))setRole(h)});
+$('#pairBtn').addEventListener('click',()=>{cPeer&&cPeer.open?connectTo():ctrlConnect()});
+$('#pairCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#pairBtn').click()}});
+$('#cardbox').addEventListener('click',()=>next());
+$('#test').addEventListener('click',()=>speak($('#eqw').value==='eq'?'さん、たす、に、いこーる、ご':'さん、たす、に、わ、ご',vo()));
+$('#pad').addEventListener('click',e=>{if(e.target.closest('#padgear,#padset'))return;activatePad()});
+$('#padgear').addEventListener('click',()=>{updRuler();updConn();$('#padset').hidden=!$('#padset').hidden});
+$('#padClose').addEventListener('click',()=>{$('#padset').hidden=true;drawPad()});
+$('#padBack').addEventListener('click',()=>{$('#padset').hidden=true;location.hash='remote'});
+$('#padNewCode').addEventListener('click',()=>{padCode='';padStart(true);updConn()});
+$('#padset').addEventListener('input',()=>{updRuler();save()});
+$('#padset').addEventListener('change',save);
+let rt=0;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(role()==='pad')drawPad();else if(singleCur)showSingle(singleCur)},200)});
+document.addEventListener('fullscreenchange',()=>setTimeout(()=>{if(role()==='pad')drawPad()},150));
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState!=='visible')return;
+  if(role()==='pad'){if(padActive)lockWake();if(!peer||peer.destroyed)padStart();else if(peer.disconnected)try{peer.reconnect()}catch(e){}}
+  if(role()==='remote'&&!linkOK)ctrlConnect();
+});
+document.addEventListener('keydown',e=>{
+  if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  const nextKey=['ArrowRight','PageDown','Space','Enter','ArrowDown'].includes(e.code),prevKey=['ArrowLeft','PageUp','ArrowUp'].includes(e.code);
+  if(!nextKey&&!prevKey)return;
+  if(e.target.tagName==='BUTTON'&&(e.code==='Space'||e.code==='Enter'))return;
+  e.preventDefault();
+  if(role()==='pad'){const c=conns.find(x=>x.open);if(c)try{c.send({t:'key',k:nextKey?'next':'prev'})}catch(er){}return}
+  if(prevKey){prev();return}
+  if(!busy)start();else if($('#flip').value==='manual')next();else if(e.code==='Space')togglePause();
+});
+$('#set').addEventListener('change',()=>{$('#set').dataset.mode=mode();save()});
+$('#custom').addEventListener('input',save);
+
+/* ---------- はじめ ---------- */
+fillDays();
+load();
+$('#set').dataset.mode=mode();
+if(synth){fillVoices();if(synth.addEventListener)synth.addEventListener('voiceschanged',fillVoices);else synth.onvoiceschanged=fillVoices}
+else $('#vnote').textContent='このブラウザは読み上げに対応していません。';
+let r0=location.hash.slice(1);
+if(!ROLES.includes(r0))r0=store.get(RK)||'remote';
+setRole(r0);
+setInterval(send,2500);
+}
+</script>
+</body>
+</html>
