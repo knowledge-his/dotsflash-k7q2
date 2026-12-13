@@ -247,6 +247,16 @@ const synth=('speechSynthesis' in window)?window.speechSynthesis:null;
 const K='dotsflashSA1',RK='dotsflashSARole',PFX='dotsflash-v1-';
 const COLORS=['#e5322d','#1f5fd1','#222222'];
 const ROLES=['single','remote','pad'];
+/* 版の番号。公開ファイルの番号が新しくなっていたら自動で読み込み直す */
+const VER='4';
+function checkUpdate(){
+  if(busy||(document.body.dataset.role==='pad'&&padCur))return;
+  fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{
+    const m=t.match(/const VER='([^']+)'/);if(!m||m[1]===VER)return;
+    try{if(sessionStorage.getItem('dotsflashTried')===m[1])return;sessionStorage.setItem('dotsflashTried',m[1])}catch(e){}
+    location.replace(location.pathname+'?v='+encodeURIComponent(m[1])+location.hash);
+  }).catch(()=>{});
+}
 
 /* 七田式ドッツの日ごとの数式。書き方の例： 1:['1+1','2+1'], 2:['3+2','5-1'], */
 const SH_R=(a,b,f)=>Array.from({length:b-a+1},(_,i)=>f(a+i));
@@ -546,7 +556,7 @@ function updConn(msg){
     const ok=padLink();
     $('#padLed').classList.toggle('ok',ok);
     $('#padConn').textContent=!hasPeer()?'通信の部品が読み込めませんでした':msg||(peer&&peer.open?'iPhoneからつながるのを待っています':'じゅんびしています…');
-    $('#padInfo').textContent=ok?'iPhoneとつながっています':'iPhoneとつながっていません（コード '+fmtCode(padCode)+'）';
+    $('#padInfo').textContent=(ok?'iPhoneとつながっています':'iPhoneとつながっていません（コード '+fmtCode(padCode)+'）')+'　版 '+VER;
     $('#padov').hidden=ok||!!padCur;
   }
 }
@@ -767,6 +777,7 @@ let rt=0;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()
 document.addEventListener('fullscreenchange',()=>setTimeout(()=>{if(role()==='pad')drawPad()},150));
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState!=='visible')return;
+  checkUpdate();
   if(role()==='pad'){if(padActive)lockWake();if(!peer||peer.destroyed)padStart();else if(peer.disconnected)try{peer.reconnect()}catch(e){}}
   if(role()==='remote'&&!linkOK)ctrlConnect();
 });
@@ -794,6 +805,8 @@ let r0=location.hash.slice(1);
 if(!ROLES.includes(r0))r0=store.get(RK)||'remote';
 setRole(r0);
 setInterval(send,2500);
+$('#rHelp').textContent+='（版 '+VER+'）';
+setTimeout(checkUpdate,3000);setInterval(checkUpdate,600000);
 }
 </script>
 </body>
