@@ -194,6 +194,7 @@ body[data-role=pad] #pad{display:block}
       <div class="row"><span>めくり方</span><select id="flip"><option value="manual">手動（次へを押す）</option><option value="auto">自動</option></select></div>
       <div class="row ronly"><span>iPhoneの表示</span><select id="rLayout"><option value="next">次の式を大きく・今の式を小さく</option><option value="cur">今の式を大きく・次の式を小さく</option></select></div>
       <div class="row"><span>自動の間隔</span><select id="gap"><option value="0.5">0.5秒</option><option value="1">1秒</option><option value="1.5">1.5秒</option><option value="2" selected>2秒</option><option value="3">3秒</option><option value="4">4秒</option></select></div>
+      <div class="row"><span>ドットの直径</span><select id="dotMm"><option value="12">12mm</option><option value="13">13mm</option><option value="14">14mm</option><option value="15" selected>15mm（おすすめ）</option><option value="16">16mm</option><option value="18">18mm</option></select></div>
       <div class="row"><span>ドットの色</span><select id="color"><option value="#e5322d">赤</option><option value="#1f5fd1">青</option><option value="#222222">黒</option></select></div>
       <div class="row sonly"><label class="chip"><input type="checkbox" id="showEq">数式を文字でも出す</label></div>
       <p class="note">キーボードやプレゼン用リモコンなら、→・スペース・PageDownで次へ、←で前へ。</p>
@@ -209,7 +210,7 @@ body[data-role=pad] #pad{display:block}
       <p class="note" id="vnote">端末に入っている日本語の声で読みます。</p>
     </fieldset>
     <fieldset class="sonly">
-      <legend>ドットの大きさ（直径18mm）</legend>
+      <legend>画面の大きさ（ドットを実寸で出すため）</legend>
       <div class="row"><span>画面の長い辺</span><input type="number" id="longMm" min="50" max="400" step="0.1" value="235.6"> mm</div>
       <div class="row"><span>ずれ補正</span><input type="number" id="adj" min="-15" max="15" step="0.5" value="0"> %</div>
       <p class="note">はじめはRedmi Pad SEの画面（235.6mm）です。</p>
@@ -304,7 +305,7 @@ const SHICHIDA={1:SH_R(1,10,String),2:SH_R(6,15,String),3:SH_R(11,20,String),4:S
 const shStep=d=>d<=9?'数を読み上げる':d<=14?'たし算1':d<=19?'たし算2':d<=24?'ひき算':d<=34?'かけ算':d<=39?'わり算':d<=54?'三項式など':d<=58?'数字':'数式';
 
 
-const ids=['from','to','order','digFrom','digTo','digOrder','digAlt','opAdd','opSub','opMul','opDiv','ansMin','ansMax','count','custom','shuffle','voiceOn','voice','rate','eqw','readAns','gap','color','showEq','day','flip','speakOn','longMm','adj','padLong','padAdj','padVoice','rLayout','pairCode'];
+const ids=['dotMm','from','to','order','digFrom','digTo','digOrder','digAlt','opAdd','opSub','opMul','opDiv','ansMin','ansMax','count','custom','shuffle','voiceOn','voice','rate','eqw','readAns','gap','color','showEq','day','flip','speakOn','longMm','adj','padLong','padAdj','padVoice','rLayout','pairCode'];
 const U=['','いち','に','さん','よん','ご','ろく','なな','はち','きゅう'];
 const T=['','じゅう','にじゅう','さんじゅう','よんじゅう','ごじゅう','ろくじゅう','ななじゅう','はちじゅう','きゅうじゅう'];
 const ja=n=>n===0?'ぜろ':n===100?'ひゃく':T[Math.floor(n/10)]+U[n%10];
@@ -364,53 +365,45 @@ async function speakParts(pre,post,o,onPost,alive){
   onPost();
   await speak(post,o);
 }
+const dmm=()=>clamp(+$('#dotMm').value,8,30)||15;
 const vo=()=>({rate:+$('#rate').value||1,voice:$('#voice').value});
 
-/* ---------- 18mmのドット配置（単位はmm） ---------- */
-function layMM(n,Wm,Hm){
-  const D=18,m=3;
+/* ---------- 実寸のドット配置（単位はmm） ---------- */
+function layMM(n,Wm,Hm,D){
+  D=D||15;const m=3;
   if(n<=0)return{d:D,pts:[]};
+  const area=Math.max(1,(Wm-2*m)*(Hm-2*m));
   const rsa=(d,g)=>{
     const r=d/2,md=(d+g)**2,x0=m+r,x1=Wm-m-r,y0=m+r,y1=Hm-m-r;
     if(x1<x0||y1<y0)return null;
     const pts=[];let f=0;
-    while(pts.length<n&&f<1500){
+    while(pts.length<n&&f<3000){
       const x=x0+Math.random()*(x1-x0),y=y0+Math.random()*(y1-y0);let ok=true;
       for(const p of pts){const dx=p[0]-x,dy=p[1]-y;if(dx*dx+dy*dy<md){ok=false;break}}
       if(ok){pts.push([x,y]);f=0}else f++;
     }
     return pts.length===n?pts:null;
   };
-  const hex=(d,g)=>{
-    const p=d+g,rh=p*Math.sqrt(3)/2,r=d/2,out=[];
-    const cols=Math.floor((Wm-2*m-d-p/2)/p)+1,rows=Math.floor((Hm-2*m-d)/rh)+1;
-    if(cols<1||rows<1)return out;
-    const ox=(Wm-((cols-1)*p+p/2+d))/2+r,oy=(Hm-((rows-1)*rh+d))/2+r;
-    for(let j=0;j<rows;j++)for(let k=0;k<cols;k++)out.push([ox+k*p+(j%2?p/2:0),oy+j*rh]);
-    return out;
-  };
-  const area=Math.max(1,(Wm-2*m)*(Hm-2*m));
-  for(const g of [6,4,2.5,1.5]){
-    if(n*Math.PI*((D+g)/2)**2/area>0.4)continue;
-    for(let a=0;a<3;a++){const p=rsa(D,g);if(p)return{d:D,pts:p}}
-  }
-  for(const g of [3,1.5,0.8]){
-    const h=hex(D,g);
-    if(h.length>=n){const j=Math.min(g,2)*0.45;return{d:D,pts:shuffle(h).slice(0,n).map(([x,y])=>[x+(Math.random()-.5)*j,y+(Math.random()-.5)*j])}}
-  }
+  /* 格子には並べず、入りきらないときはドットを少しずつ小さくしてランダムに置く */
   let d=D;
-  for(let k=0;k<60;k++){d*=0.95;const h=hex(d,0.8);if(h.length>=n)return{d,pts:shuffle(h).slice(0,n),shrunk:true}}
+  for(let k=0;k<45;k++){
+    for(const g of [6,4.5,3]){
+      if(n*Math.PI*((d+g)/2)**2/area>0.47)continue;
+      for(let a=0;a<4;a++){const p=rsa(d,g);if(p)return{d,pts:p,shrunk:d<D}}
+    }
+    d*=0.96;
+  }
   return{d,pts:[],shrunk:true};
 }
 const ppm=(longId,adjId)=>Math.max(screen.width,screen.height)/(clamp(+$('#'+longId).value,50,400)||235.6)*(1+clamp(+$('#'+adjId).value,-15,15)/100);
-function draw(svg,n,wpx,hpx,color,bottomMm,k){
-  const Wm=wpx/k,Hm=hpx/k,L=layMM(n,Wm,Hm-bottomMm),r=(L.d/2).toFixed(2);
+function draw(svg,n,wpx,hpx,color,bottomMm,k,D){
+  const Wm=wpx/k,Hm=hpx/k,L=layMM(n,Wm,Hm-bottomMm,D),r=(L.d/2).toFixed(2);
   svg.setAttribute('viewBox',`0 0 ${Wm.toFixed(2)} ${Hm.toFixed(2)}`);
   svg.innerHTML=L.pts.map(p=>`<circle cx="${p[0].toFixed(2)}" cy="${p[1].toFixed(2)}" r="${r}" fill="${color}"/>`).join('');
   return L;
 }
-function drawFace(svg,n,face,wpx,hpx,color,bottomMm,k){
-  if(face!=='num')return draw(svg,n,wpx,hpx,color,bottomMm,k);
+function drawFace(svg,n,face,wpx,hpx,color,bottomMm,k,D){
+  if(face!=='num')return draw(svg,n,wpx,hpx,color,bottomMm,k,D);
   const Wm=wpx/k,Hm=hpx/k,h=Hm-bottomMm,fs=Math.min(h*0.7,Wm*(String(n).length>2?0.38:String(n).length>1?0.55:0.8));
   svg.setAttribute('viewBox',`0 0 ${Wm.toFixed(2)} ${Hm.toFixed(2)}`);
   svg.innerHTML=`<text x="${(Wm/2).toFixed(2)}" y="${(h/2).toFixed(2)}" font-size="${fs.toFixed(2)}" font-weight="900" text-anchor="middle" dominant-baseline="central" font-family="Arial,Helvetica,sans-serif" fill="${color}">${Number(n)|0}</text>`;
@@ -523,10 +516,10 @@ let singleCur=null;
 function showSingle(c){
   singleCur=c;
   const box=$('#cardbox'),bottom=$('#showEq').checked?14:0;
-  const L=drawFace($('#card'),c.ans,c.face,box.clientWidth,box.clientHeight,$('#color').value,bottom,ppm('longMm','adj'));
+  const L=drawFace($('#card'),c.ans,c.face,box.clientWidth,box.clientHeight,$('#color').value,bottom,ppm('longMm','adj'),dmm());
   $('#eq').textContent=$('#showEq').checked?c.text:'';
   $('#msg').textContent='';
-  if(L&&L.shrunk)setStatus('この数は18mmでは入りきらないので、ドットを小さくしています');
+  if(L&&L.shrunk)setStatus('この数は入りきらないので、ドットを少し小さくしています');
 }
 function blankSingle(t){singleCur=null;$('#card').innerHTML='';$('#eq').textContent='';$('#msg').textContent=t}
 
@@ -640,7 +633,7 @@ async function go(k){
   if(role()==='remote'){
     renderRemote(c,k);
     const sp=on?$('#speakOn').value:'none';
-    const pay={t:'show',kind:'card',key:curKey,ans:c.ans,face:c.face,pre:c.pre,post:c.post,speak:sp==='pad'?'pad':'none',rate:o.rate,color:$('#color').value};
+    const pay={t:'show',kind:'card',key:curKey,ans:c.ans,face:c.face,dm:dmm(),pre:c.pre,post:c.post,speak:sp==='pad'?'pad':'none',rate:o.rate,color:$('#color').value};
     if(sp==='ctrl')return speakParts(c.pre,c.post,o,()=>{lastPayload=pay;send()},alive);
     lastPayload=pay;send();
     if(sp==='pad'&&linkOK)return waitAck(curKey,3500+c.say.length*320/o.rate);
@@ -700,7 +693,7 @@ function togglePause(){
 function drawPad(){
   if(!padCur){$('#padsvg').innerHTML='';return}
   const r=$('#pad').getBoundingClientRect();
-  drawFace($('#padsvg'),padCur.n,padCur.face,r.width,r.height,padCur.color,0,ppm('padLong','padAdj'));
+  drawFace($('#padsvg'),padCur.n,padCur.face,r.width,r.height,padCur.color,0,ppm('padLong','padAdj'),padCur.dm);
 }
 function onPadData(d,c){
   if(role()!=='pad'||!d||typeof d!=='object'||d.t!=='show')return;
@@ -709,7 +702,7 @@ function onPadData(d,c){
   padLastKey=key;
   if(d.kind==='card'){
     const n=Number(d.ans);if(!Number.isInteger(n)||n<0||n>100)return;
-    const nx={n,face:d.face==='num'?'num':'dots',color:COLORS.includes(d.color)?d.color:COLORS[0]};
+    const nx={n,face:d.face==='num'?'num':'dots',dm:clamp(+d.dm,8,30)||15,color:COLORS.includes(d.color)?d.color:COLORS[0]};
     const showIt=()=>{padCur=nx;drawPad();updConn()};
     const pre=typeof d.pre==='string'?d.pre.slice(0,150):'',post=typeof d.post==='string'?d.post.slice(0,30):'';
     if(d.speak==='pad'&&post){
