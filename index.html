@@ -503,13 +503,20 @@ function build(){
     return{ans:x.ans,face:'dots',pre,post,say:pre+post,text};
   });
 }
+const LK='dotsflashLast';
+const todayStr=()=>{const t=new Date();return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`};
+const fmtD=s=>{if(s===todayStr())return '今日';const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?`${+m[2]}月${+m[3]}日`:''};
+function lastDone(){try{const o=JSON.parse(localStorage.getItem(LK)||'null');return o&&Number.isInteger(o.day)&&o.day>=1&&o.day<=63?o:null}catch(e){return null}}
+function saveLast(day){try{localStorage.setItem(LK,JSON.stringify({day,date:todayStr()}))}catch(e){}fillDays()}
 function fillDays(){
-  const sel=$('#day');
+  const sel=$('#day'),cur=sel.value,last=lastDone();
   sel.innerHTML='';
-  for(let d=1;d<=63;d++){const o=document.createElement('option');o.value=d;o.textContent=d+'日目　'+shStep(d)+(SHICHIDA[d]&&SHICHIDA[d].length?'':'（未登録）');sel.append(o)}
-  const n=Object.keys(SHICHIDA).length;
-  $('#sdNote').textContent=n?`${n}日分が登録されています。`:'まだ1日分も登録されていません。';
+  for(let d=1;d<=63;d++){const o=document.createElement('option');o.value=d;o.textContent=d+'日目　'+shStep(d)+(SHICHIDA[d]&&SHICHIDA[d].length?'':'（未登録）')+(last&&last.day===d?'　← 前回':'');sel.append(o)}
+  if(cur)sel.value=cur;
+  $('#sdNote').textContent=last?`前回は${last.day}日目（${fmtD(last.date)==='今日'?'今日':fmtD(last.date)+'に'}最後までやりました）`:'まだ記録がありません。最後までめくると、何日目をやったか記録されます。';
 }
+/* 前回の続きの日を選んでおく（今日すでにやった日はそのまま） */
+function pickDay(){const l=lastDone();if(!l)return;$('#day').value=String(l.date===todayStr()?l.day:Math.min(63,l.day+1))}
 
 /* ---------- 1台で使うときの表示 ---------- */
 let singleCur=null;
@@ -679,7 +686,7 @@ function endState(kind,t){
   blankSingle(t);idleRemote(t);
   $$('[data-act=start]').forEach(e=>e.textContent=kind==='end'?'もう一回':'スタート');
 }
-function finish(){run++;setBusy(false);idx=-1;endState('end','おしまい！')}
+function finish(){if(mode()==='shichida'&&deck.length)saveLast(+$('#day').value);run++;setBusy(false);idx=-1;endState('end','おしまい！')}
 function stop(){setStatus('');run++;paused=false;if(resumeFn){resumeFn();resumeFn=null}stopSpeech();setBusy(false);idx=-1;endState('ready','スタートを押してね')}
 function togglePause(){
   if(!busy||$('#flip').value==='manual')return;
@@ -779,6 +786,7 @@ $('#custom').addEventListener('input',save);
 /* ---------- はじめ ---------- */
 fillDays();
 load();
+pickDay();
 $('#set').dataset.mode=mode();
 if(synth){fillVoices();if(synth.addEventListener)synth.addEventListener('voiceschanged',fillVoices);else synth.onvoiceschanged=fillVoices}
 else $('#vnote').textContent='このブラウザは読み上げに対応していません。';
